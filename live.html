@@ -18,6 +18,8 @@ button.go,button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 label{font-weight:600}a{color:inherit}sub{font-size:.68em;line-height:0}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px}
 .pin{font-size:clamp(56px,16vw,130px);font-weight:700;line-height:1;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.room{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px;align-items:center}
+.qr{justify-self:center;text-align:center;font-weight:600}.qr svg{display:block;width:min(300px,72vw);height:auto;background:#fff;border-radius:8px;margin-bottom:6px}
 .names{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.off{opacity:.45}
 .ask{font-size:clamp(34px,9vw,84px);font-weight:700;line-height:1.15;margin:0;text-align:center}.kind{text-align:center;margin:0}
 .clock{height:10px;background:var(--line)}.clock i{display:block;height:100%;background:var(--ink)}
@@ -54,6 +56,7 @@ label{font-weight:600}a{color:inherit}sub{font-size:.68em;line-height:0}
 <main id="app" hidden></main>
 <div class="band" id="manual" hidden><div class="in"><label for="out">자동 복사가 안 됩니다. 아래 글을 길게 눌러 복사하세요.</label><textarea id="out" readonly></textarea></div></div>
 <script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
 <script src="items.js"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -126,13 +129,17 @@ function openRoom(){
 }
 function drop(u){delete conns[u];const p=S?.players[u];if(!p)return;if(S.phase==='lobby')delete S.players[u];else p.off=true;S.phase==='q'&&allIn()?close():push()}
 setInterval(()=>{if(!S||S.solo)return;for(const u in conns){send(u,{t:'hb'});if(Date.now()-seen[u]>DEAD){const c=conns[u];drop(u);c.close()}}},HB);
+const joinUrl=()=>location.origin+location.pathname+'#'+S.pin;
+let qrPin='',qrSvg='';/* 흰 바탕과 여백 4칸은 카메라 인식에 필요하므로 어두운 화면에서도 유지 */
+function qrHtml(){if(!window.qrcode)return'';if(qrPin!==S.pin){const q=qrcode(0,'M');q.addData(joinUrl());q.make();const n=q.getModuleCount();let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+4} ${y+4}h1v1h-1z`;
+  qrPin=S.pin;qrSvg=`<div class="qr"><svg viewBox="0 0 ${n+8} ${n+8}" role="img" aria-label="참가용 QR 코드" shape-rendering="crispEdges"><path fill="#000" d="${d}"/></svg>휴대폰 카메라로 찍어 참가</div>`}return qrSvg}
 const chips=(k,l,cur)=>`<div class="row">${l.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${t}</button>`).join('')}</div>`;
 const settings=()=>`<h3>출제 범위</h3>${chips('r',Object.entries(RANGE).map(([k,v])=>[k,v[0]]),S.cfg.r)}<h3>묻는 방식</h3>${chips('d',Object.entries(DIR),S.cfg.d)}<h3>문항 수</h3>${chips('c',CNT.map(n=>[n,n+'문항']),S.cfg.c)}${S.solo?'':`<h3>문항당 시간</h3>${chips('t',SEC.map(n=>[n,n?n+'초':'제한 없음']),S.cfg.t)}`}`;
 const optHtml=(f,t)=>f?sub(t):esc(t);
 const rankHtml=l=>`<ol class="rank">${l.map(x=>`<li class="${x.on?'':'off'}"><b>${x.r}위</b><span>${esc(x.name)}</span><b>${x.s}개</b></li>`).join('')}</ol>`;
 function hostDraw(){
   const ps=Object.entries(S.players),q=S.qs[S.n];let h='';
-  if(S.phase==='lobby')h=`<section class="band sun"><div class="in"><p style="margin:0"><b>${esc(location.host+location.pathname)}</b> 에서 PIN 입력</p><p class="pin">${S.pin.slice(0,3)} ${S.pin.slice(3)}</p><div class="row"><button class="go" data-do="start" ${ps.length?'':'disabled style="opacity:.5"'}>시작 (${ps.length}명)</button><button data-do="link">참가 링크 복사</button><button data-do="quit">방 닫기</button></div></div></section>
+  if(S.phase==='lobby')h=`<section class="band sun"><div class="in room"><div><p style="margin:0"><b style="overflow-wrap:anywhere">${esc(location.host+location.pathname)}</b> 에서 PIN 입력</p><p class="pin">${S.pin.slice(0,3)} ${S.pin.slice(3)}</p><div class="row"><button class="go" data-do="start" ${ps.length?'':'disabled style="opacity:.5"'}>시작 (${ps.length}명)</button><button data-do="link">참가 링크 복사</button><button data-do="quit">방 닫기</button></div></div>${qrHtml()}</div></section>
 <section class="band"><div class="in cols"><div><h2>참가자 ${ps.length}명</h2>${ps.length?`<ul class="names">${ps.map(([u,p])=>`<li><button data-kick="${esc(u)}" aria-label="${esc(p.name)} 내보내기">${esc(p.name)} ✕</button></li>`).join('')}</ul>`:'<p>학생이 들어오면 여기에 별명이 나옵니다.</p>'}<p class="small" style="margin-top:12px">진행하는 동안 이 화면을 켜 두세요.</p></div><div><h2>퀴즈 설정</h2>${settings()}</div></div></section>`;
   else if(S.phase==='end'){const b=board();h=`<section class="band sun"><div class="in"><h1>최종 결과</h1><p class="big">${b.filter(x=>x.r===1&&x.s>0).map(x=>esc(x.name)).join(', ')||'다시 도전해 봅시다'}</p><p>${S.done}문항 중 맞힌 개수 순위입니다. 같은 개수면 같은 순위입니다.</p><div class="row"><button class="go" data-do="again">같은 방에서 다시</button><button data-do="copy">결과 복사</button><button data-do="quit">방 닫기</button></div></div></section>
 <section class="band"><div class="in cols"><div><h2>순위</h2>${rankHtml(b)}</div><div><h2>문항별 정답률</h2><ol class="rank bars">${S.qs.slice(0,S.done).map((q,k)=>{const r=rate(k);return`<li><span>${k+1}. ${optHtml(q.d==='n',ask(q))} → ${optHtml(q.d==='s',opt(q,q.i))}</span><i><u style="width:${r}%"></u></i><b>${r}%</b></li>`}).join('')}</ol></div></div></section>`}
@@ -200,7 +207,7 @@ app.addEventListener('click',e=>{
   if(d.do==='start')start();else if(d.do==='next')next();else if(d.do==='close')close();
   else if(d.do==='stop'){if(confirm('여기서 끝내고 지금까지의 결과를 볼까요?'))over(closed())}
   else if(d.do==='again'){S.phase='lobby';S.qs=[];S.n=0;for(const[u,p]of Object.entries(S.players)){p.a=[];if(p.off)delete S.players[u]}push()}
-  else if(d.do==='link')copy(location.origin+location.pathname+'#'+S.pin,b);
+  else if(d.do==='link')copy(joinUrl(),b);
   else if(d.do==='copy')copy(`[실시간 퀴즈 결과] ${new Date().toLocaleDateString('ko-KR')} · ${S.done}문항\n\n`+board().map(x=>`${x.r}위 ${x.name} ${x.s}개`).join('\n')+'\n\n문항별 정답률\n'+S.qs.slice(0,S.done).map((q,k)=>`${k+1}. ${ask(q)} → ${opt(q,q.i)}: ${rate(k)}%`).join('\n'),b);
   else if(d.do==='quit'){if(!S.solo&&Object.keys(S.players).length&&!confirm('방을 닫을까요? 학생 연결이 모두 끊깁니다.'))return;
     for(const u in conns){send(u,{t:'shut'});delete conns[u]}const p=peer;setTimeout(()=>p?.destroy(),500);peer=null;S=V=null;store.set('host',null);net('');app.hidden=true;$('home').hidden=false;$('manual').hidden=true}});
