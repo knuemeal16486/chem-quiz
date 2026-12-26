@@ -31,14 +31,14 @@ sub{font-size:.68em;line-height:0}label{font-weight:600}
 .tiles button{padding:6px 4px;font-weight:400;font-size:13px;line-height:1.25;border:1.5px solid var(--line);color:var(--soft)}
 .tiles b{display:block;font-size:21px;line-height:1.3}
 .tiles button[aria-pressed=true]{background:var(--sun);color:var(--ink);border-color:var(--sun)}
-.code{font-size:18px;font-weight:700;overflow-wrap:anywhere;user-select:all}
+.code{font-size:36px;line-height:1.2;font-weight:700;overflow-wrap:anywhere;user-select:all}
 </style>
 <section class="band sun"><div class="in">
 <h1>원소 기호·화학식<br>쪽지시험</h1>
 <p id="sum"></p>
 <div class="enter">
 <div><label for="name">이름</label><input id="name" autocomplete="off" maxlength="20" placeholder="결과에 표시할 이름"></div>
-<div id="codebox"><label for="codein">시험 코드가 있으면 입력</label><input id="codein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: m-b-20-10-4821"></div>
+<div id="codebox"><label for="codein">시험 코드가 있으면 입력</label><input id="codein" autocomplete="off" inputmode="numeric" placeholder="예: 482 193"></div>
 </div>
 <p id="err" role="alert"></p>
 <div><button class="go" id="go">시험 시작</button></div>
@@ -50,8 +50,8 @@ sub{font-size:.68em;line-height:0}label{font-weight:600}
 <div><h3>문항 수</h3><div class="row" id="cnt"></div></div>
 <div><h3>제한 시간</h3><div class="row" id="time"></div></div>
 <div><h3>이 시험의 코드</h3><p class="code" id="code"></p>
-<p class="small">코드가 같으면 문제와 순서가 같습니다. 공유 링크 맨 뒤에 #코드를 붙여 보내면 학생에게는 이 설정 화면이 보이지 않습니다.</p>
-<div class="row"><button id="copycode">#코드 복사</button><button id="reseed">문제 새로 섞기</button><button id="copyq">종이용 문제 복사</button><button id="copya">정답 복사</button></div></div>
+<p class="small">코드가 같으면 문제와 순서가 같습니다. 학생은 첫 화면에 코드를 입력하거나, 학생용 링크를 누르면 됩니다.</p>
+<div class="row"><button class="go" id="copycode">코드 복사</button><button id="reseed">문제 새로 섞기</button><button id="copyq">종이용 문제 복사</button><button id="copya">정답 복사</button></div></div>
 <div><h3>원소 기호</h3><p class="small">눌러서 넣거나 뺄 수 있습니다. 노란 칸이 출제됩니다.</p><div class="tiles" id="te"></div></div>
 <div><h3>화학식 기본</h3><div class="tiles wide" id="tf"></div></div>
 <div><h3>화학식 확장 (앙금 생성 반응, 연소 등)</h3><div class="tiles wide" id="tg"></div></div>
@@ -102,15 +102,24 @@ const PRE={e:['원소 기호만','e'],f:['화학식 기본','f'],g:['화학식 �
 const DIR={b:'섞어서',s:'이름 보고 기호 쓰기',n:'기호 보고 이름 쓰기'},CNT=[10,15,20,30,50],TIME=[0,3,5,10,15,20];
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sub=s=>esc(s).replace(/&#\d+;|([A-Za-z)])(\d+)/g,(m,a,d)=>a?a+'<sub>'+d+'</sub>':m);
-const newSeed=()=>1000+Math.floor(Math.random()*9000);
+// 6자리 코드 = 범위·방식·문항 수·시간 조합 번호 + 조합 수 × 문제 섞기 번호
+const PK='efgma',DK='bsn',COMBO=PK.length*DK.length*CNT.length*TIME.length,SEEDS=Math.floor(1e6/COMBO);
+const newSeed=()=>Math.floor(Math.random()*SEEDS);
 const B='0123456789abcdefghijklmnopqrstuv';
 const maskOf=on=>{let r='';for(let i=0;i<ITEMS.length;i+=5){let v=0;for(let j=0;j<5;j++)if(on.has(i+j))v|=1<<j;r+=B[v]}return r};
 const preset=p=>new Set(ITEMS.flatMap((x,i)=>PRE[p][1].includes(x.k)?[i]:[]));
 let cfg={p:'m',d:'b',c:20,t:10,s:newSeed()},on=preset('m'),locked=false,ex=null,tick;
 
-const codeOf=()=>[cfg.p,cfg.d,cfg.c,cfg.t,cfg.s].join('-')+(cfg.p==='x'?'-'+maskOf(on):'');
+const codeOf=()=>{
+  const p=PK.indexOf(cfg.p),d=DK.indexOf(cfg.d),c=CNT.indexOf(cfg.c),t=TIME.indexOf(cfg.t);
+  if(p>=0&&c>=0&&t>=0&&cfg.s<SEEDS)return String((((p*DK.length+d)*CNT.length+c)*TIME.length+t)+COMBO*cfg.s).padStart(6,'0');
+  return[cfg.p,cfg.d,cfg.c,cfg.t,String(cfg.s).padStart(4,'0')].join('-')+(cfg.p==='x'?'-'+maskOf(on):'')};// 직접 고른 범위와 예전 코드
 function readCode(t){
-  const m=/^#?([efgmax])-([bsn])-(\d{1,2})-(\d{1,2})-(\d{4})(?:-([0-9a-v]+))?$/.exec(t.trim().toLowerCase());
+  t=t.normalize('NFKC').replace(/\s/g,'').replace(/^#/,'');
+  if(/^\d{6}$/.test(t)&&+t<COMBO*SEEDS){
+    let k=+t%COMBO;const cut=n=>{const v=k%n;k=(k-v)/n;return v},tm=TIME[cut(TIME.length)],c=CNT[cut(CNT.length)],d=DK[cut(DK.length)],p=PK[k];
+    cfg={p,d,c,t:tm,s:Math.floor(+t/COMBO)};on=preset(p);return true}
+  const m=/^#?([efgmax])-([bsn])-(\d{1,2})-(\d{1,2})-(\d{4})(?:-([0-9a-v]+))?$/.exec(t.toLowerCase());
   if(!m||+m[3]<1||(m[1]==='x')!==!!m[6])return false;
   let o;
   if(m[6]){o=new Set;[...m[6]].forEach((c,i)=>{for(let j=0;j<5;j++)if(B.indexOf(c)>>j&1&&i*5+j<ITEMS.length)o.add(i*5+j)});if(!o.size)return false}
@@ -134,8 +143,11 @@ function grade(q,v){
 
 const summary=()=>`${(PRE[cfg.p]||['직접 고른 범위'])[0]} · ${Math.min(cfg.c,on.size)}문항 · ${cfg.t?cfg.t+'분':'시간 제한 없음'}`;
 const chips=(id,arr,cur)=>$(id).innerHTML=arr.map(([v,l])=>`<button data-v="${v}" aria-pressed="${String(v)===String(cur)}">${l}</button>`).join('');
+const web=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname);// 일반 웹 주소에서만 링크를 만들 수 있음
+const showCode=()=>{const c=codeOf(),short=/^\d{6}$/.test(c);
+  $('code').textContent=short?c.slice(0,3)+' '+c.slice(3):web?'직접 고른 범위는 링크로 보내세요':c;$('code').style.fontSize=short?'':'16px'};
 function draw(){
-  $('sum').textContent=summary();$('code').textContent=codeOf();$('setup').hidden=$('codebox').hidden=locked;
+  $('sum').textContent=summary();showCode();$('setup').hidden=$('codebox').hidden=locked;
   chips('preset',Object.entries(PRE).map(([k,v])=>[k,v[0]]),cfg.p);chips('dir',Object.entries(DIR),cfg.d);
   chips('cnt',CNT.map(n=>[n,n+'문항']),cfg.c);chips('time',TIME.map(n=>[n,n?n+'분':'제한 없음']),cfg.t);
   for(const[id,k]of[['te','e'],['tf','f'],['tg','g']])$(id).innerHTML=ITEMS.map((x,i)=>x.k===k?`<button data-i="${i}" aria-pressed="${on.has(i)}"><b>${sub(x.f)}</b>${x.n}</button>`:'').join('')}
@@ -144,12 +156,13 @@ pick('preset',v=>{cfg.p=v;on=preset(v)});pick('dir',v=>cfg.d=v);pick('cnt',v=>cf
 for(const id of['te','tf','tg'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
   if(on.has(i)){if(on.size>1)on.delete(i)}else on.add(i);
   cfg.p=Object.keys(PRE).find(p=>maskOf(preset(p))===maskOf(on))||'x';
-  b.setAttribute('aria-pressed',on.has(i));$('sum').textContent=summary();$('code').textContent=codeOf();chips('preset',Object.entries(PRE).map(([k,v])=>[k,v[0]]),cfg.p)});
+  b.setAttribute('aria-pressed',on.has(i));$('sum').textContent=summary();showCode();chips('preset',Object.entries(PRE).map(([k,v])=>[k,v[0]]),cfg.p)});
 async function copy(text,b){
   $('manual').hidden=true;
   try{await navigator.clipboard.writeText(text);const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent='복사됨';setTimeout(()=>b.textContent=o,1500)}
   catch{$('manual').hidden=false;$('out').value=text;$('out').focus();$('out').select()}}
-$('copycode').onclick=e=>copy('#'+codeOf(),e.target);
+$('copycode').textContent=web?'학생용 링크 복사':'코드 복사';
+$('copycode').onclick=e=>copy(web?location.origin+location.pathname+'#'+codeOf():codeOf(),e.target);
 $('reseed').onclick=()=>{cfg.s=newSeed();draw()};
 $('copyq').onclick=e=>copy(`원소 기호·화학식 쪽지시험 (${codeOf()})\n이름: ____________\n\n`+build().map((q,i)=>`${i+1}. ${shown(q)}  (${kind(q)})  → ____________`).join('\n'),e.target);
 $('copya').onclick=e=>copy(`정답 (${codeOf()})\n\n`+build().map((q,i)=>`${i+1}. ${shown(q)} → ${right(q)}`).join('\n'),e.target);
