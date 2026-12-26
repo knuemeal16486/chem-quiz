@@ -33,6 +33,7 @@ label{font-weight:600}a{color:inherit}sub{font-size:.68em;line-height:0}
 .big{font-size:clamp(28px,7vw,48px);font-weight:700;line-height:1.2;margin:0}
 .rank{list-style:none;margin:0;padding:0}.rank li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:18px}.rank b{font-variant-numeric:tabular-nums}
 .bars li{grid-template-columns:minmax(0,1fr) 80px 48px;align-items:center;font-size:16px}.bars i{height:10px;background:var(--line);display:block}.bars i u{display:block;height:100%;background:var(--ink)}
+.who{overflow-x:auto}.who table{border-collapse:collapse;font-size:15px}.who th,.who td{border:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}.who tr>:first-child{position:sticky;left:0;background:var(--bg);max-width:46vw;white-space:normal}.who td.x{color:var(--red);font-weight:600}
 #net{position:sticky;top:0;z-index:3;background:var(--ink);color:var(--bg);text-align:center;padding:8px}
 #out{width:100%;height:140px;font:inherit;background:var(--field);color:inherit}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -95,7 +96,7 @@ function view(u){
   return v}
 const push=()=>{store.set('host',S.solo?null:S);if(S.solo)setView(view('me'));else{for(const u in conns)send(u,{t:'v',v:view(u)});hostDraw()}};
 const send=(u,m)=>{const c=conns[u];if(c?.open)try{c.send(m)}catch{}};
-function start(){S.qs=build(S.cfg);for(const p of Object.values(S.players))p.a=[];S.n=-1;S.done=0;next()}
+function start(){showWho=false;S.qs=build(S.cfg);for(const p of Object.values(S.players))p.a=[];S.n=-1;S.done=0;next()}
 function next(){if(S.n+1>=S.qs.length)return over(S.qs.length);S.n++;S.phase='q';S.end=S.cfg.t&&!S.solo?Date.now()+S.cfg.t*1000:0;push()}
 function close(){if(S?.phase!=='q')return;S.phase='rev';S.end=0;push()}
 function over(k){S.done=k;S.phase='end';S.end=0;push()}
@@ -142,12 +143,19 @@ function hostDraw(){
   if(S.phase==='lobby')h=`<section class="band sun"><div class="in room"><div><p style="margin:0"><b style="overflow-wrap:anywhere">${esc(location.host+location.pathname)}</b> 에서 PIN 입력</p><p class="pin">${S.pin.slice(0,3)} ${S.pin.slice(3)}</p><div class="row"><button class="go" data-do="start" ${ps.length?'':'disabled style="opacity:.5"'}>시작 (${ps.length}명)</button><button data-do="link">참가 링크 복사</button><button data-do="quit">방 닫기</button></div></div>${qrHtml()}</div></section>
 <section class="band"><div class="in cols"><div><h2>참가자 ${ps.length}명</h2>${ps.length?`<ul class="names">${ps.map(([u,p])=>`<li><button data-kick="${esc(u)}" aria-label="${esc(p.name)} 내보내기">${esc(p.name)} ✕</button></li>`).join('')}</ul>`:'<p>학생이 들어오면 여기에 별명이 나옵니다.</p>'}<p class="small" style="margin-top:12px">진행하는 동안 이 화면을 켜 두세요.</p></div><div><h2>퀴즈 설정</h2>${settings()}</div></div></section>`;
   else if(S.phase==='end'){const b=board();h=`<section class="band sun"><div class="in"><h1>최종 결과</h1><p class="big">${b.filter(x=>x.r===1&&x.s>0).map(x=>esc(x.name)).join(', ')||'다시 도전해 봅시다'}</p><p>${S.done}문항 중 맞힌 개수 순위입니다. 같은 개수면 같은 순위입니다.</p><div class="row"><button class="go" data-do="again">같은 방에서 다시</button><button data-do="copy">결과 복사</button><button data-do="quit">방 닫기</button></div></div></section>
-<section class="band"><div class="in cols"><div><h2>순위</h2>${rankHtml(b)}</div><div><h2>문항별 정답률</h2><ol class="rank bars">${S.qs.slice(0,S.done).map((q,k)=>{const r=rate(k);return`<li><span>${k+1}. ${optHtml(q.d==='n',ask(q))} → ${optHtml(q.d==='s',opt(q,q.i))}</span><i><u style="width:${r}%"></u></i><b>${r}%</b></li>`}).join('')}</ol></div></div></section>`}
+<section class="band"><div class="in cols"><div><h2>순위</h2>${rankHtml(b)}</div><div><h2>문항별 정답률</h2><ol class="rank bars">${S.qs.slice(0,S.done).map((q,k)=>{const r=rate(k);return`<li><span>${k+1}. ${optHtml(q.d==='n',ask(q))} → ${optHtml(q.d==='s',opt(q,q.i))}</span><i><u style="width:${r}%"></u></i><b>${r}%</b></li>`}).join('')}</ol></div></div></section>${whoHtml(b)}`}
   else{const rev=S.phase==='rev',cn=[0,0,0,0];ps.forEach(([,p])=>{if(p.a[S.n]!=null)cn[p.a[S.n]]++});
     h=`<div class="clock"><i id="bar"></i></div><section class="band sun"><div class="in"><div class="row sp"><b>${S.n+1} / ${S.qs.length}</b><b id="sec"></b><b>${cn.reduce((a,b)=>a+b)} / ${ps.filter(([,p])=>!p.off).length}명 응답</b></div><p class="kind">${kind(q)}</p><p class="ask">${optHtml(q.d==='n',ask(q))}</p></div></section>
 <section class="band"><div class="in"><div class="opts ${rev?'rev':''}">${q.o.map((j,k)=>`<div class="opt o${k} ${rev&&k===key(q)?'ok':''}"><small>${NO[k]}</small><span>${optHtml(q.d==='s',opt(q,j))}${rev?`<em>${k===key(q)?'정답 · ':''}${cn[k]}명</em>`:''}</span></div>`).join('')}</div>
 <div class="row" style="margin-top:16px">${rev?`<button class="go" data-do="next">${S.n+1<S.qs.length?'다음 문제':'최종 결과 보기'}</button>`:'<button class="go" data-do="close">지금 마감</button>'}<button data-do="stop">그만하기</button></div>${rev?`<h2 style="margin-top:24px">상위 5위</h2>${rankHtml(board().filter(x=>x.r<=5))}`:''}</div></section>`}
   paint(h);tickNow()}
+/* 학생별 답: 교실 화면에 띄워 둘 수 있으므로 버튼을 눌러야 보인다 */
+let showWho=false;
+const cell=(u,k)=>{const q=S.qs[k],c=S.players[u].a[k];return c==null?{t:'무응답',ok:false}:c===key(q)?{t:'○',ok:true}:{t:opt(q,q.o[c]),ok:false,f:q.d==='s'}};
+const whoHtml=b=>`<section class="band" style="padding-top:0"><div class="in"><h2>학생별 답</h2><div class="row"><button data-do="who" aria-expanded="${showWho}">${showWho?'학생별 답 숨기기':'학생별 답 보기'}</button>${showWho?'<button data-do="whocopy">표 복사</button>':''}</div>${showWho?`<p class="small" style="margin:12px 0">○는 맞힌 문제, 빨간 글자는 학생이 고른 오답입니다.</p><div class="who" tabindex="0"><table><thead><tr><th scope="col">문제 → 정답</th>${b.map(x=>`<th scope="col">${esc(x.name)}<br>${x.s} / ${S.done}</th>`).join('')}</tr></thead><tbody>${S.qs.slice(0,S.done).map((q,k)=>`<tr><th scope="row">${k+1}. ${optHtml(q.d==='n',ask(q))} → ${optHtml(q.d==='s',opt(q,q.i))}</th>${b.map(x=>{const c=cell(x.u,k);return`<td class="${c.ok?'':'x'}">${optHtml(c.f,c.t)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="small" style="margin-top:12px">누가 무엇을 골랐는지 나옵니다. 화면을 학생들과 함께 보고 있다면 주의하세요.</p>'}</div></section>`;
+/* 탭으로 구분해 스프레드시트에 바로 붙는다. =,+,-,@ 로 시작하는 별명이 수식이 되지 않게 막는다 */
+const tsv=v=>String(v).replace(/[\t\n]/g,' ').replace(/^[=+\-@]/,"'$&");
+const whoText=()=>{const b=board();return[['문제','정답',...b.map(x=>x.name)],...S.qs.slice(0,S.done).map((q,k)=>[k+1+'. '+ask(q),opt(q,q.i),...b.map(x=>cell(x.u,k).t)]),['맞힌 개수','',...b.map(x=>x.s)]].map(l=>l.map(tsv).join('\t')).join('\n')};
 const rate=k=>{const l=Object.values(S.players);return l.length?Math.round(l.filter(p=>p.a[k]===key(S.qs[k])).length/l.length*100):0};
 /* 다시 그려도 키보드 포커스를 유지 */
 function paint(h){const a=document.activeElement,s=a&&app.contains(a)?['do','k','v','c'].filter(k=>a.dataset[k]!=null).map(k=>`[data-${k}="${a.dataset[k]}"]`).join(''):'';app.innerHTML=h;if(s)app.querySelector('button'+s)?.focus({preventScroll:true})}
@@ -207,6 +215,7 @@ app.addEventListener('click',e=>{
   if(d.do==='start')start();else if(d.do==='next')next();else if(d.do==='close')close();
   else if(d.do==='stop'){if(confirm('여기서 끝내고 지금까지의 결과를 볼까요?'))over(closed())}
   else if(d.do==='again'){S.phase='lobby';S.qs=[];S.n=0;for(const[u,p]of Object.entries(S.players)){p.a=[];if(p.off)delete S.players[u]}push()}
+  else if(d.do==='who'){showWho=!showWho;hostDraw()}else if(d.do==='whocopy')copy(whoText(),b);
   else if(d.do==='link')copy(joinUrl(),b);
   else if(d.do==='copy')copy(`[실시간 퀴즈 결과] ${new Date().toLocaleDateString('ko-KR')} · ${S.done}문항\n\n`+board().map(x=>`${x.r}위 ${x.name} ${x.s}개`).join('\n')+'\n\n문항별 정답률\n'+S.qs.slice(0,S.done).map((q,k)=>`${k+1}. ${ask(q)} → ${opt(q,q.i)}: ${rate(k)}%`).join('\n'),b);
   else if(d.do==='quit'){if(!S.solo&&Object.keys(S.players).length&&!confirm('방을 닫을까요? 학생 연결이 모두 끊깁니다.'))return;
