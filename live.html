@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원소 기호·화학식 실시간 퀴즈</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16140d);--ink:light-dark(#1b1a14,#f5f0dc);--soft:light-dark(#5f5b4b,#b8b196);--line:light-dark(#d9d4c0,#454030);--sun:light-dark(#ffd21f,#5c4800);--red:light-dark(#c4162f,#ff8c8c);--field:light-dark(#fff,#211e14)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:24px max(4vw,16px)}.in{max-width:1080px;margin:auto}.sun{background:var(--sun)}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.1;margin:0 0 8px}h2{font-size:22px;margin:0 0 12px}h3{font-size:16px;margin:18px 0 8px}p{margin:0 0 12px}
+button,input{font:inherit;color:inherit;border-radius:6px;min-height:44px}
+input{width:100%;background:var(--field);border:1.5px solid var(--soft);padding:8px 12px;font-size:18px}
+button{background:none;border:1.5px solid var(--ink);padding:8px 16px;cursor:pointer;font-weight:600}
+button.go,button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{justify-content:space-between}.small{font-size:14px;color:var(--soft)}.err{color:var(--red);font-weight:600}.sun .err{color:inherit}
+label{font-weight:600}a{color:inherit}sub{font-size:.68em;line-height:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px}
+.pin{font-size:clamp(56px,16vw,130px);font-weight:700;line-height:1;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.names{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.off{opacity:.45}
+.ask{font-size:clamp(34px,9vw,84px);font-weight:700;line-height:1.15;margin:0;text-align:center}.kind{text-align:center;margin:0}
+.clock{height:10px;background:var(--line)}.clock i{display:block;height:100%;background:var(--ink)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{min-height:clamp(96px,17vh,170px);border:0;border-radius:8px;font-size:clamp(19px,4.6vw,38px);font-weight:700;line-height:1.25;padding:12px;position:relative;display:grid;place-items:center;text-align:center;opacity:1}
+.opt small{position:absolute;left:10px;top:6px;font-size:15px}.opt em{font-style:normal;font-size:15px;display:block;font-weight:600}
+/* 보기 색: 불꽃 반응 색(리튬 빨강, 나트륨 노랑, 구리 청록, 칼륨 보라) */
+.o0{background:#c4162f;color:#fff}.o1{background:#ffd21f;color:#1b1a14}.o2{background:#00706a;color:#fff}.o3{background:#6a3fb5;color:#fff}
+.opts.picked .opt:not(.me){opacity:.35}.opt.me{outline:5px solid var(--ink);outline-offset:2px}
+.opts.rev .opt{opacity:.45}.opts.rev .opt.ok{opacity:1;outline:5px solid var(--ink);outline-offset:2px}.opt:disabled{cursor:default}
+.big{font-size:clamp(28px,7vw,48px);font-weight:700;line-height:1.2;margin:0}
+.rank{list-style:none;margin:0;padding:0}.rank li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:18px}.rank b{font-variant-numeric:tabular-nums}
+.bars li{grid-template-columns:minmax(0,1fr) 80px 48px;align-items:center;font-size:16px}.bars i{height:10px;background:var(--line);display:block}.bars i u{display:block;height:100%;background:var(--ink)}
+#net{position:sticky;top:0;z-index:3;background:var(--ink);color:var(--bg);text-align:center;padding:8px}
+#out{width:100%;height:140px;font:inherit;background:var(--field);color:inherit}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="net" role="status" hidden></div>
+<main id="home">
+<section class="band sun"><div class="in">
+<h1>원소 기호·화학식<br>실시간 퀴즈</h1>
+<p>빨리 고른다고 점수가 높아지지 않습니다. 맞힌 개수만 셉니다.</p>
+<form id="join" class="cols" style="gap:12px">
+<div><label for="pin">PIN 6자리</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="선생님 화면의 숫자"></div>
+<div><label for="nick">별명</label><input id="nick" autocomplete="off" maxlength="12" placeholder="실명 대신 별명을 쓰세요"></div>
+<div style="align-self:end"><button class="go" id="joinb">참가하기</button></div>
+</form><p class="err" id="jerr" role="alert" style="margin-top:12px"></p></div></section>
+<section class="band" id="other"><div class="in cols">
+<div><h2>선생님</h2><p>방을 만들면 PIN이 나옵니다. 학생은 각자 휴대폰으로 들어옵니다.</p><button class="go" id="mk">방 만들기</button></div>
+<div><h2>혼자 연습</h2><p>연결 없이 이 기기에서 바로 4지선다 문제를 풉니다.</p><button id="solo">혼자 풀기</button></div>
+<div><h2>직접 쓰는 쪽지시험</h2><p>보기 없이 기호와 화학식을 직접 씁니다. 종이용 문제도 있습니다.</p><a href="./">쪽지시험으로 가기</a></div>
+</div></section>
+</main>
+<main id="app" hidden></main>
+<div class="band" id="manual" hidden><div class="in"><label for="out">자동 복사가 안 됩니다. 아래 글을 길게 눌러 복사하세요.</label><textarea id="out" readonly></textarea></div></div>
+<script src="peerjs.min.js"></script>
+<script src="items.js"></script>
+<script>{
+const $=i=>document.getElementById(i),app=$('app'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sub=s=>esc(s).replace(/&#\d+;|([A-Za-z)])(\d+)/g,(m,a,d)=>a?a+'<sub>'+d+'</sub>':m);
+const RANGE={e:['원소 기호만','e'],f:['화학식 기본','f'],g:['화학식 전체','fg'],m:['원소 + 화학식 기본','ef'],a:['전체','efg']};
+const DIR={b:'섞어서',s:'이름 보고 기호 고르기',n:'기호 보고 이름 고르기'},CNT=[5,10,15,20,30],SEC=[10,20,30,60,0];
+const NO=['①','②','③','④'],ID='chemquiz-k7-',HB=3000,DEAD=10000;
+const store={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const net=t=>{$('net').hidden=!t;$('net').textContent=t||''};
+
+/* ── 문제 만들기 ── 오답은 같은 종류 중 비슷한 것 2개 + 무작위 1개 */
+const parts=x=>x.k==='e'?[x.f[0],x.n[0]]:(x.f.match(/[A-Z][a-z]?/g)||[]);
+const alike=(a,b)=>{const p=new Set(parts(a)),q=new Set(parts(b));return[...p].filter(v=>q.has(v)).length/Math.max(p.size,q.size)};
+function build(c){
+  const pool=ITEMS.map((x,i)=>i).filter(i=>RANGE[c.r][1].includes(ITEMS[i].k)),kindOf=i=>ITEMS[i].k==='e';
+  return shuf([...pool]).slice(0,c.c).map(i=>{
+    const near=shuf(pool.filter(j=>j!==i&&kindOf(j)===kindOf(i))).sort((a,b)=>alike(ITEMS[b],ITEMS[i])-alike(ITEMS[a],ITEMS[i]));
+    const w=near.splice(0,2);w.push(near[Math.floor(Math.random()*near.length)]);
+    return{i,d:c.d==='b'?(Math.random()<.5?'s':'n'):c.d,o:shuf([i,...w])}})}
+const ask=q=>q.d==='s'?ITEMS[q.i].n:ITEMS[q.i].f,opt=(q,j)=>q.d==='s'?ITEMS[j].f:ITEMS[j].n,key=q=>q.o.indexOf(q.i);
+const kind=q=>(ITEMS[q.i].k==='e'?['원소 기호는?','원소 이름은?']:['화학식은?','물질 이름은?'])[q.d==='s'?0:1];
+
+/* ── 진행 상태(선생님 기기 또는 혼자 풀기) ── */
+let S=null,V=null,vEnd=0;const conns={},seen={};
+const closed=()=>S.phase==='end'?S.done:S.phase==='rev'?S.n+1:S.phase==='q'?S.n:0;
+const score=p=>S.qs.slice(0,closed()).filter((q,k)=>p.a[k]===key(q)).length;
+const board=()=>{const l=Object.entries(S.players).map(([u,p])=>({u,name:p.name,s:score(p),on:!p.off}));l.forEach(x=>x.r=1+l.filter(y=>y.s>x.s).length);return l.sort((a,b)=>a.r-b.r||a.name.localeCompare(b.name))};
+const newState=solo=>({solo,pin:String(100000+Math.floor(Math.random()*900000)),cfg:{r:'m',d:'b',c:10,t:20},phase:'lobby',qs:[],n:0,done:0,end:0,players:{}});
+function view(u){
+  const p=S.players[u],v={phase:S.phase,name:p.name,n:S.n,total:S.qs.length};
+  if(S.phase==='q'||S.phase==='rev'){const q=S.qs[S.n];Object.assign(v,{f:q.d==='s',ask:ask(q),kind:kind(q),o:q.o.map(j=>opt(q,j)),mine:p.a[S.n]??null,left:S.end?Math.max(0,S.end-Date.now()):0,sec:S.end?S.cfg.t:0});
+    if(S.phase==='rev')v.key=key(q)}
+  if(S.phase==='rev'||S.phase==='end'){const b=board(),m=b.find(x=>x.u===u);Object.assign(v,{score:m.s,rank:m.r,of:b.length,closed:closed()})}
+  if(S.phase==='end')v.miss=S.qs.slice(0,S.done).flatMap((q,k)=>p.a[k]===key(q)?[]:[{f:q.d==='s',ask:ask(q),right:ITEMS[q.i][q.d==='s'?'f':'n'],mine:p.a[k]==null?null:opt(q,q.o[p.a[k]])}]);
+  return v}
+const push=()=>{store.set('host',S.solo?null:S);if(S.solo)setView(view('me'));else{for(const u in conns)send(u,{t:'v',v:view(u)});hostDraw()}};
+const send=(u,m)=>{const c=conns[u];if(c?.open)try{c.send(m)}catch{}};
+function start(){S.qs=build(S.cfg);for(const p of Object.values(S.players))p.a=[];S.n=-1;S.done=0;next()}
+function next(){if(S.n+1>=S.qs.length)return over(S.qs.length);S.n++;S.phase='q';S.end=S.cfg.t&&!S.solo?Date.now()+S.cfg.t*1000:0;push()}
+function close(){if(S?.phase!=='q')return;S.phase='rev';S.end=0;push()}
+function over(k){S.done=k;S.phase='end';S.end=0;push()}
+function answer(u,n,c){const p=S?.players[u];if(!p||S.phase!=='q'||n!==S.n||!(c>=0&&c<4)||c%1)return;p.a[n]=c;allIn()?close():push()}
+const allIn=()=>{const l=Object.values(S.players).filter(p=>!p.off);return l.length>0&&l.every(p=>p.a[S.n]!=null)};
+
+/* ── 선생님: 연결 ── */
+let peer=null,tries=0;
+function openRoom(){
+  net('방을 여는 중…');
+  if(!window.Peer)return net('연결 프로그램을 불러오지 못했습니다. 새로고침하세요.');
+  peer=new Peer(ID+S.pin,window.PEER_OPTS||{});
+  peer.on('open',()=>{net('');tries=0;hostDraw()});
+  peer.on('connection',c=>{
+    let u=null;
+    c.on('data',m=>{if(!m||typeof m!=='object')return;
+      if(m.t==='join'&&typeof m.u==='string'&&/^[a-z0-9]{8,24}$/.test(m.u)){
+        if((S.ban||[]).includes(m.u)){c.send({t:'kick'});return}
+        u=m.u;const old=conns[u];conns[u]=c;seen[u]=Date.now();if(old&&old!==c)old.close();
+        if(!S.players[u]){let b=String(m.name||'').trim().slice(0,12)||'이름 없음',nm=b,k=2;while(Object.values(S.players).some(p=>p.name===nm))nm=b+k++;S.players[u]={name:nm,a:[]}}
+        S.players[u].off=false;push()}
+      else if(u&&conns[u]===c){seen[u]=Date.now();if(S.players[u]?.off){S.players[u].off=false;push()}
+        if(m.t==='ans')answer(u,m.n,m.c);else if(m.t==='bye')drop(u)}});
+    c.on('close',()=>{if(u&&conns[u]===c)drop(u)})});
+  const pr=peer;pr.on('disconnected',()=>setTimeout(()=>{if(peer===pr&&!pr.destroyed&&pr.disconnected)pr.reconnect()},2000));
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){peer.destroy();if(S.phase==='lobby'&&!Object.keys(S.players).length){S.pin=newState().pin;return openRoom()}
+      if(tries++<15){net('방에 다시 연결하는 중…');return setTimeout(openRoom,3000)}net('방에 다시 연결하지 못했습니다. 새 방을 만드세요.')}
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type))net('연결 서버에 닿지 않습니다. 인터넷을 확인하세요. 안 되면 혼자 풀기나 쪽지시험을 쓰세요.');
+    else if(e.type==='browser-incompatible')net('이 브라우저에서는 실시간 연결을 쓸 수 없습니다. 크롬이나 사파리로 여세요.')});
+}
+function drop(u){delete conns[u];const p=S?.players[u];if(!p)return;if(S.phase==='lobby')delete S.players[u];else p.off=true;S.phase==='q'&&allIn()?close():push()}
+setInterval(()=>{if(!S||S.solo)return;for(const u in conns){send(u,{t:'hb'});if(Date.now()-seen[u]>DEAD){const c=conns[u];drop(u);c.close()}}},HB);
+const chips=(k,l,cur)=>`<div class="row">${l.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${t}</button>`).join('')}</div>`;
+const settings=()=>`<h3>출제 범위</h3>${chips('r',Object.entries(RANGE).map(([k,v])=>[k,v[0]]),S.cfg.r)}<h3>묻는 방식</h3>${chips('d',Object.entries(DIR),S.cfg.d)}<h3>문항 수</h3>${chips('c',CNT.map(n=>[n,n+'문항']),S.cfg.c)}${S.solo?'':`<h3>문항당 시간</h3>${chips('t',SEC.map(n=>[n,n?n+'초':'제한 없음']),S.cfg.t)}`}`;
+const optHtml=(f,t)=>f?sub(t):esc(t);
+const rankHtml=l=>`<ol class="rank">${l.map(x=>`<li class="${x.on?'':'off'}"><b>${x.r}위</b><span>${esc(x.name)}</span><b>${x.s}개</b></li>`).join('')}</ol>`;
+function hostDraw(){
+  const ps=Object.entries(S.players),q=S.qs[S.n];let h='';
+  if(S.phase==='lobby')h=`<section class="band sun"><div class="in"><p style="margin:0"><b>${esc(location.host+location.pathname)}</b> 에서 PIN 입력</p><p class="pin">${S.pin.slice(0,3)} ${S.pin.slice(3)}</p><div class="row"><button class="go" data-do="start" ${ps.length?'':'disabled style="opacity:.5"'}>시작 (${ps.length}명)</button><button data-do="link">참가 링크 복사</button><button data-do="quit">방 닫기</button></div></div></section>
+<section class="band"><div class="in cols"><div><h2>참가자 ${ps.length}명</h2>${ps.length?`<ul class="names">${ps.map(([u,p])=>`<li><button data-kick="${esc(u)}" aria-label="${esc(p.name)} 내보내기">${esc(p.name)} ✕</button></li>`).join('')}</ul>`:'<p>학생이 들어오면 여기에 별명이 나옵니다.</p>'}<p class="small" style="margin-top:12px">진행하는 동안 이 화면을 켜 두세요.</p></div><div><h2>퀴즈 설정</h2>${settings()}</div></div></section>`;
+  else if(S.phase==='end'){const b=board();h=`<section class="band sun"><div class="in"><h1>최종 결과</h1><p class="big">${b.filter(x=>x.r===1&&x.s>0).map(x=>esc(x.name)).join(', ')||'다시 도전해 봅시다'}</p><p>${S.done}문항 중 맞힌 개수 순위입니다. 같은 개수면 같은 순위입니다.</p><div class="row"><button class="go" data-do="again">같은 방에서 다시</button><button data-do="copy">결과 복사</button><button data-do="quit">방 닫기</button></div></div></section>
+<section class="band"><div class="in cols"><div><h2>순위</h2>${rankHtml(b)}</div><div><h2>문항별 정답률</h2><ol class="rank bars">${S.qs.slice(0,S.done).map((q,k)=>{const r=rate(k);return`<li><span>${k+1}. ${optHtml(q.d==='n',ask(q))} → ${optHtml(q.d==='s',opt(q,q.i))}</span><i><u style="width:${r}%"></u></i><b>${r}%</b></li>`}).join('')}</ol></div></div></section>`}
+  else{const rev=S.phase==='rev',cn=[0,0,0,0];ps.forEach(([,p])=>{if(p.a[S.n]!=null)cn[p.a[S.n]]++});
+    h=`<div class="clock"><i id="bar"></i></div><section class="band sun"><div class="in"><div class="row sp"><b>${S.n+1} / ${S.qs.length}</b><b id="sec"></b><b>${cn.reduce((a,b)=>a+b)} / ${ps.filter(([,p])=>!p.off).length}명 응답</b></div><p class="kind">${kind(q)}</p><p class="ask">${optHtml(q.d==='n',ask(q))}</p></div></section>
+<section class="band"><div class="in"><div class="opts ${rev?'rev':''}">${q.o.map((j,k)=>`<div class="opt o${k} ${rev&&k===key(q)?'ok':''}"><small>${NO[k]}</small><span>${optHtml(q.d==='s',opt(q,j))}${rev?`<em>${k===key(q)?'정답 · ':''}${cn[k]}명</em>`:''}</span></div>`).join('')}</div>
+<div class="row" style="margin-top:16px">${rev?`<button class="go" data-do="next">${S.n+1<S.qs.length?'다음 문제':'최종 결과 보기'}</button>`:'<button class="go" data-do="close">지금 마감</button>'}<button data-do="stop">그만하기</button></div>${rev?`<h2 style="margin-top:24px">상위 5위</h2>${rankHtml(board().filter(x=>x.r<=5))}`:''}</div></section>`}
+  paint(h);tickNow()}
+const rate=k=>{const l=Object.values(S.players);return l.length?Math.round(l.filter(p=>p.a[k]===key(S.qs[k])).length/l.length*100):0};
+/* 다시 그려도 키보드 포커스를 유지 */
+function paint(h){const a=document.activeElement,s=a&&app.contains(a)?['do','k','v','c'].filter(k=>a.dataset[k]!=null).map(k=>`[data-${k}="${a.dataset[k]}"]`).join(''):'';app.innerHTML=h;if(s)app.querySelector('button'+s)?.focus({preventScroll:true})}
+
+/* ── 학생 화면(혼자 풀기 포함) ── */
+let me=null,pc=null,conn=null,last=0,gen=0,joined=false;
+function setView(v){const nw=!V||V.phase!==v.phase||V.n!==v.n;V=v;vEnd=v.phase==='q'&&v.sec?Date.now()+v.left:0;$('home').hidden=true;app.hidden=false;playDraw();if(nw)scrollTo(0,0)}
+function playDraw(){
+  const v=V,solo=S?.solo;let h='';
+  if(v.phase==='lobby')h=solo?`<section class="band sun"><div class="in"><h1>혼자 연습</h1><p>시간 제한 없이 한 문제씩 풉니다.</p><div class="row"><button class="go" data-do="start">시작</button><button data-do="quit">처음으로</button></div></div></section><section class="band"><div class="in">${settings()}</div></section>`
+    :`<section class="band sun"><div class="in"><p class="big">${esc(v.name)}</p><p>들어왔습니다. 선생님이 시작하면 문제가 나옵니다.</p><button data-do="leave">나가기</button></div></section>`;
+  else if(v.phase==='end')h=`<section class="band sun"><div class="in"><p>${esc(v.name)}</p><p class="pin">${v.score}<span style="font-size:.35em"> / ${v.closed}개</span></p>${solo?'':`<p class="big">${v.of}명 중 ${v.rank}위</p>`}<div class="row" style="margin-top:12px">${solo?'<button class="go" data-do="again">다시 풀기</button><button data-do="quit">처음으로</button>':'<button data-do="leave">나가기</button>'}</div></div></section><section class="band"><div class="in"><h2>${v.miss.length?'다시 볼 문제':'모두 맞혔습니다'}</h2><ol class="rank">${v.miss.map(m=>`<li style="grid-template-columns:minmax(0,1fr)"><span><b>${optHtml(!m.f,m.ask)} → ${optHtml(m.f,m.right)}</b><br><span class="small">고른 답: ${m.mine==null?'없음':optHtml(m.f,m.mine)}</span></span></li>`).join('')}</ol></div></section>`;
+  else{const rev=v.phase==='rev',ok=v.mine===v.key;
+    h=`<div class="clock"><i id="bar"></i></div><section class="band sun" style="padding-block:16px"><div class="in"><div class="row sp"><b>${v.n+1} / ${v.total}</b><b id="sec"></b><b>${esc(v.name)}</b></div><p class="kind">${esc(v.kind)}</p><p class="ask">${optHtml(!v.f,v.ask)}</p></div></section>
+<section class="band" style="padding-block:16px"><div class="in"><div class="opts ${rev?'rev':v.mine!=null?'picked':''}">${v.o.map((t,k)=>`<button class="opt o${k} ${v.mine===k?'me':''} ${rev&&k===v.key?'ok':''}" data-c="${k}" ${rev?'disabled':''}><small>${NO[k]}</small><span>${optHtml(v.f,t)}${rev&&k===v.key?'<em>정답</em>':rev&&k===v.mine?'<em>내가 고른 답</em>':''}</span></button>`).join('')}</div>
+<div role="status" style="margin-top:16px">${rev?`<p class="big">${ok?'맞았습니다':v.mine==null?'답을 고르지 않았습니다':'틀렸습니다'}</p><p>지금까지 ${v.closed}문제 중 ${v.score}개 맞힘</p>`:v.mine!=null?'<p>골랐습니다. 마감 전까지 바꿀 수 있습니다.</p>':''}</div>${solo?`<div class="row">${rev?`<button class="go" data-do="next">${v.n+1<v.total?'다음 문제':'결과 보기'}</button>`:''}<button data-do="stop">그만하기</button></div>`:''}</div></section>`}
+  paint(h);tickNow()}
+function connect(first){
+  const g=++gen;joined=false;last=Date.now();try{conn?.close()}catch{}try{pc?.destroy()}catch{}
+  if(!first)net('다시 연결하는 중…');
+  if(!window.Peer)return fail('연결 프로그램을 불러오지 못했습니다. 새로고침하세요.');
+  const again=t=>{if(g!==gen||!me)return;gen++;first&&!joined?fail(t):setTimeout(()=>me&&connect(false),2000)};
+  pc=new Peer(window.PEER_OPTS||{});
+  const to=setTimeout(()=>again('연결이 안 됩니다. 선생님과 같은 와이파이에 접속한 뒤 다시 시도하세요.'),15000);
+  pc.on('open',()=>{if(g!==gen)return;conn=pc.connect(ID+me.pin,{reliable:true});const c=conn;
+    c.on('open',()=>{if(g===gen)c.send({t:'join',u:me.u,name:me.name})});
+    c.on('data',m=>{if(g!==gen||!m)return;last=Date.now();
+      if(m.t==='kick'){clearTimeout(to);gen++;leave();$('jerr').textContent='선생님이 방에서 내보냈습니다.';return}
+      if(m.t==='v'){clearTimeout(to);joined=true;net('');$('joinb').disabled=false;store.set('me',me);setView(m.v)}
+      if(m.t==='shut'){clearTimeout(to);gen++;leave(V?.phase==='end');if(!V)$('jerr').textContent='선생님이 방을 닫았습니다.'}
+      if(m.t==='hb')c.send({t:'hb'})});
+    c.on('close',()=>{clearTimeout(to);again('연결이 끊겼습니다. 다시 시도하세요.')})});
+  pc.on('error',e=>{clearTimeout(to);again(e.type==='peer-unavailable'?'그 PIN의 방이 없습니다. 숫자를 확인하세요.':'연결하지 못했습니다. 인터넷을 확인하고 다시 시도하세요.')})}
+function fail(t){me=null;store.set('me',null);net('');$('joinb').disabled=false;$('home').hidden=false;app.hidden=true;$('jerr').textContent=t}
+/* keep: 최종 결과를 본 뒤 방이 닫혀도 결과 화면은 남긴다 */
+function leave(keep){gen++;me=null;store.set('me',null);net('');$('joinb').disabled=false;const p=pc;setTimeout(()=>p?.destroy(),300);pc=conn=null;if(keep)return;V=null;$('home').hidden=false;app.hidden=true}
+const stale=()=>{if(me&&joined&&Date.now()-last>DEAD)connect(false)};
+setInterval(stale,2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){stale();lock()}});
+$('join').onsubmit=e=>{e.preventDefault();const pin=$('pin').value.normalize('NFKC').replace(/\D/g,''),name=$('nick').value.trim();
+  $('jerr').textContent=pin.length!==6?'PIN 숫자 6자리를 입력하세요.':!name?'별명을 입력하세요.':'';if($('jerr').textContent)return;
+  me={pin,name,u:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('')};$('joinb').disabled=true;$('jerr').textContent='들어가는 중…';connect(true)};
+
+/* ── 공통 조작 ── */
+function tickNow(){
+  const end=S&&!S.solo?S.end:vEnd,sec=S&&!S.solo?S.cfg.t:V?.sec,b=$('bar'),s=$('sec');if(!b)return;
+  const l=end?Math.max(0,end-Date.now()):0;b.style.width=end&&sec?l/sec/10+'%':'0';s.textContent=end?Math.ceil(l/1000)+'초':''}
+setInterval(()=>{tickNow();if(S&&!S.solo&&S.phase==='q'&&S.end&&Date.now()>=S.end)close()},200);
+let wl=null;async function lock(){if(S&&!S.solo||me)try{wl=await navigator.wakeLock?.request('screen')}catch{}}
+async function copy(t,b){$('manual').hidden=true;try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='복사됨';setTimeout(()=>b.textContent=o,1500)}catch{$('manual').hidden=false;$('out').value=t;$('out').focus();$('out').select()}}
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.c!=null&&V?.phase==='q'){const c=+d.c;if(S?.solo)return answer('me',S.n,c);if(!conn?.open)return;conn.send({t:'ans',n:V.n,c});return}
+  if(d.do==='leave'){try{conn?.send({t:'bye'})}catch{}return leave()}
+  if(!S)return;
+  if(d.k){S.cfg[d.k]=/[ct]/.test(d.k)?+d.v:d.v;return push()}
+  if(d.kick){(S.ban??=[]).push(d.kick);send(d.kick,{t:'kick'});const c=conns[d.kick];delete conns[d.kick];delete S.players[d.kick];setTimeout(()=>c?.close(),300);return push()}
+  if(d.do==='start')start();else if(d.do==='next')next();else if(d.do==='close')close();
+  else if(d.do==='stop'){if(confirm('여기서 끝내고 지금까지의 결과를 볼까요?'))over(closed())}
+  else if(d.do==='again'){S.phase='lobby';S.qs=[];S.n=0;for(const[u,p]of Object.entries(S.players)){p.a=[];if(p.off)delete S.players[u]}push()}
+  else if(d.do==='link')copy(location.origin+location.pathname+'#'+S.pin,b);
+  else if(d.do==='copy')copy(`[실시간 퀴즈 결과] ${new Date().toLocaleDateString('ko-KR')} · ${S.done}문항\n\n`+board().map(x=>`${x.r}위 ${x.name} ${x.s}개`).join('\n')+'\n\n문항별 정답률\n'+S.qs.slice(0,S.done).map((q,k)=>`${k+1}. ${ask(q)} → ${opt(q,q.i)}: ${rate(k)}%`).join('\n'),b);
+  else if(d.do==='quit'){if(!S.solo&&Object.keys(S.players).length&&!confirm('방을 닫을까요? 학생 연결이 모두 끊깁니다.'))return;
+    for(const u in conns){send(u,{t:'shut'});delete conns[u]}const p=peer;setTimeout(()=>p?.destroy(),500);peer=null;S=V=null;store.set('host',null);net('');app.hidden=true;$('home').hidden=false;$('manual').hidden=true}});
+$('mk').onclick=()=>{S=newState(false);$('home').hidden=true;app.hidden=false;hostDraw();openRoom();lock()};
+$('solo').onclick=()=>{S=newState(true);S.players.me={name:'나',a:[]};push()};
+/* 주소의 #PIN 채우기, 새로고침 뒤 이어서 하기 */
+const pinHash=()=>{if(/^#\d{6}$/.test(location.hash)){$('pin').value=location.hash.slice(1);$('other').hidden=true}};pinHash();addEventListener('hashchange',pinHash);
+const hs=store.get('host'),ms=store.get('me');
+if(hs?.pin){S=hs;for(const p of Object.values(S.players))p.off=true;if(S.phase==='lobby')S.players={};$('home').hidden=true;app.hidden=false;hostDraw();tries=1;openRoom();lock()}
+else if(ms?.u){me=ms;connect(false)}
+}</script>
+</body></html>

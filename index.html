@@ -42,6 +42,7 @@ sub{font-size:.68em;line-height:0}label{font-weight:600}
 </div>
 <p id="err" role="alert"></p>
 <div><button class="go" id="go">시험 시작</button></div>
+<p id="live"><a href="live.html" style="color:inherit;font-weight:600">4지선다 실시간 퀴즈로 하기</a></p>
 <p class="small" style="color:inherit">이름과 답은 이 기기에만 남고 어디로도 전송되지 않습니다.</p>
 </div></section>
 <section class="band" id="setup"><div class="in set">
@@ -91,13 +92,8 @@ sub{font-size:.68em;line-height:0}label{font-weight:600}
 </main>
 <div class="band" id="manual" hidden><div class="in"><label for="out">자동 복사가 안 됩니다. 아래 글을 길게 눌러 복사하세요.</label><textarea id="out" readonly></textarea></div></div>
 
+<script src="items.js"></script>
 <script>{
-// 새 항목은 각 배열이 아니라 ITEMS 맨 끝에 추가할 것(순서가 바뀌면 기존 시험 코드의 문제가 달라짐)
-const parse=(k,s)=>s.split(',').map(x=>{const[f,n,...alt]=x.split(':');return{k,f,n,alt}});
-const ITEMS=[
-...parse('e','H:수소,He:헬륨,Li:리튬,Be:베릴륨,B:붕소,C:탄소,N:질소,O:산소,F:플루오린,Ne:네온,Na:나트륨,Mg:마그네슘,Al:알루미늄,Si:규소:실리콘,P:인,S:황,Cl:염소,Ar:아르곤,K:칼륨,Ca:칼슘,Mn:망가니즈,Fe:철,Cu:구리,Zn:아연,Sr:스트론튬,Ag:은,I:아이오딘,Ba:바륨,Au:금,Hg:수은,Pb:납'),
-...parse('f','H2:수소 기체,O2:산소 기체,N2:질소 기체,Cl2:염소 기체,O3:오존,H2O:물,H2O2:과산화 수소,CO:일산화 탄소,CO2:이산화 탄소,NH3:암모니아,CH4:메테인,HCl:염화 수소:염산,NaCl:염화 나트륨,MgO:산화 마그네슘,CuO:산화 구리(II),CaCO3:탄산 칼슘,CaCl2:염화 칼슘,NaOH:수산화 나트륨,NaHCO3:탄산수소 나트륨,Na2CO3:탄산 나트륨'),
-...parse('g','AgNO3:질산 은,AgCl:염화 은,NaNO3:질산 나트륨,KNO3:질산 칼륨,KI:아이오딘화 칼륨,PbI2:아이오딘화 납,Pb(NO3)2:질산 납,BaCl2:염화 바륨,Na2SO4:황산 나트륨,BaSO4:황산 바륨,CaSO4:황산 칼슘,CuSO4:황산 구리(II),CuCl2:염화 구리(II),MgCl2:염화 마그네슘,KCl:염화 칼륨,CuS:황화 구리(II),FeS:황화 철,H2SO4:황산,HNO3:질산,Ca(OH)2:수산화 칼슘,CaO:산화 칼슘,MnO2:이산화 망가니즈,C6H12O6:포도당,CH3COOH:아세트산:초산')];
 const PRE={e:['원소 기호만','e'],f:['화학식 기본','f'],g:['화학식 전체','fg'],m:['원소 + 화학식 기본','ef'],a:['전체','efg']};
 const DIR={b:'섞어서',s:'이름 보고 기호 쓰기',n:'기호 보고 이름 쓰기'},CNT=[10,15,20,30,50],TIME=[0,3,5,10,15,20];
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -147,7 +143,7 @@ const web=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)
 const showCode=()=>{const c=codeOf(),short=/^\d{6}$/.test(c);
   $('code').textContent=short?c.slice(0,3)+' '+c.slice(3):web?'직접 고른 범위는 링크로 보내세요':c;$('code').style.fontSize=short?'':'16px'};
 function draw(){
-  $('sum').textContent=summary();showCode();$('setup').hidden=$('codebox').hidden=locked;
+  $('sum').textContent=summary();showCode();$('setup').hidden=$('codebox').hidden=$('live').hidden=locked;
   chips('preset',Object.entries(PRE).map(([k,v])=>[k,v[0]]),cfg.p);chips('dir',Object.entries(DIR),cfg.d);
   chips('cnt',CNT.map(n=>[n,n+'문항']),cfg.c);chips('time',TIME.map(n=>[n,n?n+'분':'제한 없음']),cfg.t);
   for(const[id,k]of[['te','e'],['tf','f'],['tg','g']])$(id).innerHTML=ITEMS.map((x,i)=>x.k===k?`<button data-i="${i}" aria-pressed="${on.has(i)}"><b>${sub(x.f)}</b>${x.n}</button>`:'').join('')}
